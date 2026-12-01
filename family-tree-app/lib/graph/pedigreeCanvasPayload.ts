@@ -439,17 +439,17 @@ export function buildPedigreeCanvasPayload(
     for (const id of graph.focalPartnerIds ?? []) framingNodeIds.add(id);
     for (const id of pathIds) framingNodeIds.add(id);
     for (const id of highlightPersonIds ?? []) framingNodeIds.add(id);
+    /** Opening view = the focal family only: couple, their children, and both sets of parents. */
+    const coupleIds = new Set<string>([
+      graph.focalPersonId,
+      ...(graph.focalPartnerIds ?? []),
+    ]);
     for (const e of graph.edges) {
-      if (e.type === "child" && e.source === graph.focalPersonId) {
+      if (e.type === "child" && coupleIds.has(e.source)) {
         framingNodeIds.add(e.target);
       }
-    }
-    const focalNode = nodes.find((n) => n.id === graph.focalPersonId);
-    if (focalNode) {
-      for (const n of nodes) {
-        if (n.y < focalNode.y - 1) {
-          framingNodeIds.add(n.id);
-        }
+      if (e.type === "parent" && coupleIds.has(e.target)) {
+        framingNodeIds.add(e.source);
       }
     }
   }

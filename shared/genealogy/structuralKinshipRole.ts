@@ -148,19 +148,67 @@ export function structuralKinshipLabelForLocale(
     }
   }
 
+  /** Siblings (children of focal's parents) — their children and spouses. */
+  const siblingIds = new Set<string>();
   for (const parentId of focalParents) {
-    for (const auntUncleId of childrenOf(parentId, unions)) {
-      if (auntUncleId === focalId) continue;
-      if (childrenOf(auntUncleId, unions).includes(personId)) {
-        return labelSteps(
-          [
-            { relation: "child", toGender: genderOf(peopleById, parentId) },
-            { relation: "child", toGender: genderOf(peopleById, auntUncleId) },
-            { relation: "parent", toGender: targetGender },
-          ],
-          locale,
-        );
-      }
+    for (const sibId of childrenOf(parentId, unions)) {
+      if (sibId !== focalId) siblingIds.add(sibId);
+    }
+  }
+  for (const sibId of siblingIds) {
+    const parentId = focalParents.find((p) =>
+      childrenOf(p, unions).includes(sibId),
+    );
+    const parentStep = {
+      relation: "child",
+      toGender: parentId ? genderOf(peopleById, parentId) : null,
+    };
+    const siblingStep = {
+      relation: "parent",
+      toGender: genderOf(peopleById, sibId),
+    };
+    if (childrenOf(sibId, unions).includes(personId)) {
+      return labelSteps(
+        [parentStep, siblingStep, { relation: "parent", toGender: targetGender }],
+        locale,
+      );
+    }
+    if (partnersOf(sibId, unions).includes(personId)) {
+      return labelSteps(
+        [parentStep, siblingStep, { relation: "spouse", toGender: targetGender }],
+        locale,
+      );
+    }
+  }
+
+  /** In-laws through the focal's spouse(s): parents and siblings. */
+  for (const spouseId of partnersOf(focalId, unions)) {
+    const spouseStep = {
+      relation: "spouse",
+      toGender: genderOf(peopleById, spouseId),
+    };
+    const spouseParents = parentsOf(spouseId, unions);
+    if (spouseParents.includes(personId)) {
+      return labelSteps(
+        [spouseStep, { relation: "child", toGender: targetGender }],
+        locale,
+      );
+    }
+    const sharedWithSpouse = spouseParents.filter((p) =>
+      theirParents.includes(p),
+    );
+    if (sharedWithSpouse.length > 0 && personId !== spouseId) {
+      return labelSteps(
+        [
+          spouseStep,
+          {
+            relation: "child",
+            toGender: genderOf(peopleById, sharedWithSpouse[0]),
+          },
+          { relation: "parent", toGender: targetGender },
+        ],
+        locale,
+      );
     }
   }
 

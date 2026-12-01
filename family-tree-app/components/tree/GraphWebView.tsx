@@ -38,21 +38,34 @@ function avatarFill(g, deceased){
   return theme.surface || '#FFFDF8';
 }
 
-function resize(){ canvas.width = window.innerWidth; canvas.height = window.innerHeight; draw(); }
+/* Canvas sized in device pixels so text stays sharp; all layout math uses CSS pixels (viewW/viewH). */
+let dpr = 1, viewW = 1, viewH = 1;
+function resize(){
+  dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
+  viewW = Math.max(1, window.innerWidth);
+  viewH = Math.max(1, window.innerHeight);
+  canvas.width = Math.round(viewW * dpr);
+  canvas.height = Math.round(viewH * dpr);
+  canvas.style.width = viewW + 'px';
+  canvas.style.height = viewH + 'px';
+  draw();
+}
+
+/* Opening zoom never drops below this, so names stay readable; the person pans to see the rest. */
+const READABLE_MIN_SCALE = 0.75;
+const MAX_FIT_SCALE = 1.05;
 
 function fitView(){
   if(!nodes.length){ return; }
-  const pad = 48;
+  if(viewW <= 1 || viewH <= 1){ viewW = Math.max(1, window.innerWidth); viewH = Math.max(1, window.innerHeight); }
+  const pad = 32;
   const useIds = framingNodeIds && framingNodeIds.length ? new Set(framingNodeIds) : null;
-  const viewNodes = useIds ? nodes.filter(n=>useIds.has(n.id)) : nodes;
+  let viewNodes = useIds ? nodes.filter(n=>useIds.has(n.id)) : nodes;
+  if(!viewNodes.length) viewNodes = nodes;
   let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
   for(const n of viewNodes){
     minX=Math.min(minX,n.x); minY=Math.min(minY,n.y);
     maxX=Math.max(maxX,n.x+n.w); maxY=Math.max(maxY,n.y+n.h);
-  }
-  for(const s of segments){
-    minX=Math.min(minX,s.x1,s.x2); minY=Math.min(minY,s.y1,s.y2);
-    maxX=Math.max(maxX,s.x1,s.x2); maxY=Math.max(maxY,s.y1,s.y2);
   }
   const pathFraming = highlightSegments && highlightSegments.length > 0;
   if(pathFraming){
@@ -63,26 +76,36 @@ function fitView(){
   }
   if(!Number.isFinite(minX)){ return; }
   const cw=Math.max(1,maxX-minX+pad*2), ch=Math.max(1,maxY-minY+pad*2);
-  scale = Math.min(canvas.width/cw, canvas.height/ch, pathFraming ? 1.15 : 1.05);
-  scale = Math.max(0.28, scale);
   if(pathFraming){
-    const cx = (minX + maxX) / 2;
-    const cy = (minY + maxY) / 2;
-    ox = canvas.width / 2 - cx * scale;
-    oy = canvas.height / 2 - cy * scale;
+    scale = Math.max(0.28, Math.min(viewW/cw, viewH/ch, 1.15));
+    ox = viewW / 2 - (minX + maxX) / 2 * scale;
+    oy = viewH / 2 - (minY + maxY) / 2 * scale;
     return;
   }
-  const focal = viewNodes.find(n=>n.id===focalId) || viewNodes.find(n=>n.isFocal) || viewNodes[0];
-  const fx = focal.x + focal.w/2;
-  const fy = focal.y + focal.h * 0.55;
-  ox = canvas.width/2 - fx * scale;
-  if(fitMode === 'timeline'){
-    let maxY = -Infinity;
-    for(const n of viewNodes){ maxY = Math.max(maxY, n.y + n.h); }
-    oy = canvas.height * 0.9 - maxY * scale;
+  const focal = viewNodes.find(n=>n.id===focalId) || nodes.find(n=>n.isFocal) || viewNodes[0];
+  const usableH = Math.max(1, viewH - bottomChromeInset);
+  const fit = Math.min(viewW/cw, usableH/ch, MAX_FIT_SCALE);
+  scale = Math.min(MAX_FIT_SCALE, Math.max(READABLE_MIN_SCALE, fit));
+  const fitsW = cw * scale <= viewW;
+  const fitsH = ch * scale <= usableH;
+  if(fitsW){
+    ox = viewW / 2 - (minX + maxX) / 2 * scale;
   } else {
-    const viewH = Math.max(1, canvas.height - bottomChromeInset);
-    oy = viewH * 0.72 - fy * scale;
+    /* Centre the focal couple: focal card plus the spouse card on the same row beside it. */
+    let left = focal.x, right = focal.x + focal.w;
+    for(const n of viewNodes){
+      if(Math.abs(n.y - focal.y) < 2 && Math.abs(n.x - focal.x) <= n.w + 80){
+        left = Math.min(left, n.x); right = Math.max(right, n.x + n.w);
+      }
+    }
+    ox = viewW / 2 - (left + right) / 2 * scale;
+  }
+  if(fitMode === 'timeline'){
+    oy = viewH * 0.9 - maxY * scale;
+  } else if(fitsH){
+    oy = usableH / 2 - (minY + maxY) / 2 * scale;
+  } else {
+    oy = usableH * 0.5 - (focal.y + focal.h * 0.5) * scale;
   }
 }
 
@@ -295,10 +318,10 @@ function drawCard(n){
 }
 
 function draw(){
-  ctx.setTransform(1,0,0,1,0,0);
-  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,viewW,viewH);
   ctx.fillStyle = theme.canvas;
-  ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.fillRect(0,0,viewW,viewH);
   ctx.save();
   ctx.translate(ox,oy);
   ctx.scale(scale,scale);
@@ -351,8 +374,9 @@ function onGraph(g){
   bottomChromeInset = Number(g.bottomChromeInset) || 0;
   const hintEl = document.querySelector('.hint');
   if(hintEl) hintEl.style.bottom = (10 + bottomChromeInset) + 'px';
-  fitView();
   resize();
+  fitView();
+  draw();
 }
 
 let longPressTimer = null;
