@@ -113,7 +113,23 @@ function greatGrandchildLabel(gender: KinshipGender): string {
   return "Great-grandchild";
 }
 
-function nieceNephewLabel(gender: KinshipGender): string {
+/** `siblingGender` = the focal's sibling who is this person's parent (brother's vs sister's child in Urdu). */
+function nieceNephewLabel(
+  gender: KinshipGender,
+  locale: KinshipLabelLocale = DEFAULT_KINSHIP_LABEL_LOCALE,
+  siblingGender?: KinshipGender,
+): string {
+  if (locale === "ur" || locale === "en-PK") {
+    const viaSister = siblingGender === "FEMALE";
+    if (locale === "ur") {
+      if (gender === "FEMALE") return viaSister ? "بھانجی" : "بھتیجی";
+      if (gender === "MALE") return viaSister ? "بھانجا" : "بھتیجا";
+      return viaSister ? "بھانجا / بھانجی" : "بھتیجا / بھتیجی";
+    }
+    if (gender === "FEMALE") return viaSister ? "Bhanji" : "Bhatiji";
+    if (gender === "MALE") return viaSister ? "Bhanja" : "Bhatija";
+    return "Nephew / Niece";
+  }
   if (gender === "FEMALE") return "Niece";
   if (gender === "MALE") return "Nephew";
   return "Nibling";
@@ -164,19 +180,73 @@ function stepParentLabel(gender: KinshipGender): string {
   return "Step-parent";
 }
 
-function parentInLawLabel(gender: KinshipGender): string {
+function parentInLawLabel(
+  gender: KinshipGender,
+  locale: KinshipLabelLocale = DEFAULT_KINSHIP_LABEL_LOCALE,
+): string {
+  if (locale === "ur") {
+    if (gender === "FEMALE") return "ساس";
+    if (gender === "MALE") return "سسر";
+    return "ساس / سسر";
+  }
+  if (locale === "en-PK") {
+    if (gender === "FEMALE") return "Saas";
+    if (gender === "MALE") return "Sasur";
+    return "Parent-in-law";
+  }
   if (gender === "FEMALE") return "Mother-in-law";
   if (gender === "MALE") return "Father-in-law";
   return "Parent-in-law";
 }
 
-function childInLawLabel(gender: KinshipGender): string {
+function childInLawLabel(
+  gender: KinshipGender,
+  locale: KinshipLabelLocale = DEFAULT_KINSHIP_LABEL_LOCALE,
+): string {
+  if (locale === "ur") {
+    if (gender === "FEMALE") return "بہو";
+    if (gender === "MALE") return "داماد";
+    return "بہو / داماد";
+  }
+  if (locale === "en-PK") {
+    if (gender === "FEMALE") return "Bahu";
+    if (gender === "MALE") return "Damad";
+    return "Child-in-law";
+  }
   if (gender === "FEMALE") return "Daughter-in-law";
   if (gender === "MALE") return "Son-in-law";
   return "Child-in-law";
 }
 
-function siblingInLawLabel(gender: KinshipGender): string {
+/**
+ * Sibling-in-law. `via` says how: the spouse's sibling (`spouseGender` = the focal's spouse)
+ * or the sibling's spouse (`siblingGender` = the focal's sibling). Urdu names each case.
+ */
+function siblingInLawLabel(
+  gender: KinshipGender,
+  locale: KinshipLabelLocale = DEFAULT_KINSHIP_LABEL_LOCALE,
+  via?:
+    | { kind: "spouseSibling"; spouseGender: KinshipGender }
+    | { kind: "siblingSpouse"; siblingGender: KinshipGender },
+): string {
+  if (locale === "ur" || locale === "en-PK") {
+    const ur = locale === "ur";
+    if (via?.kind === "siblingSpouse") {
+      if (gender === "FEMALE") return ur ? "بھابھی" : "Bhabhi";
+      if (gender === "MALE") return ur ? "بہنوئی" : "Behnoi";
+    } else if (via?.kind === "spouseSibling") {
+      const viaWife = via.spouseGender === "FEMALE";
+      if (gender === "FEMALE") {
+        if (viaWife) return ur ? "سالی" : "Saali";
+        return ur ? "نند" : "Nand";
+      }
+      if (gender === "MALE") {
+        if (viaWife) return ur ? "سالا" : "Saala";
+        return ur ? "دیور / جیٹھ" : "Dewar / Jeth";
+      }
+    }
+    if (ur) return gender === "FEMALE" ? "بھابھی / نند" : "سالا / بہنوئی";
+  }
   if (gender === "FEMALE") return "Sister-in-law";
   if (gender === "MALE") return "Brother-in-law";
   return "Sibling-in-law";
@@ -394,10 +464,10 @@ export function humanKinshipLabelFromSteps(
       return "Stepchild";
     }
     if (a === "parent" && b === "spouse") {
-      return childInLawLabel(targetGender);
+      return childInLawLabel(targetGender, locale);
     }
     if (a === "spouse" && b === "child") {
-      return parentInLawLabel(targetGender);
+      return parentInLawLabel(targetGender, locale);
     }
     return null;
   }
@@ -409,10 +479,19 @@ export function humanKinshipLabelFromSteps(
       return auntUncleLabel(side, targetGender, locale);
     }
     if (a === "child" && b === "parent" && c === "parent") {
-      return nieceNephewLabel(targetGender);
+      return nieceNephewLabel(targetGender, locale, steps[1]?.toGender);
     }
     if (a === "spouse" && b === "child" && c === "parent") {
-      return siblingInLawLabel(targetGender);
+      return siblingInLawLabel(targetGender, locale, {
+        kind: "spouseSibling",
+        spouseGender: steps[0]?.toGender,
+      });
+    }
+    if (a === "child" && b === "parent" && c === "spouse") {
+      return siblingInLawLabel(targetGender, locale, {
+        kind: "siblingSpouse",
+        siblingGender: steps[1]?.toGender,
+      });
     }
     if (a === "child" && b === "child" && c === "child") {
       return greatGrandparentLabel(targetGender);
