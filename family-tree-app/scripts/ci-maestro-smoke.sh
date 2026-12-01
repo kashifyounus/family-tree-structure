@@ -5,10 +5,19 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
-APK="${APK:-${GITHUB_WORKSPACE:-$ROOT}/family-tree-app/android/app/build/outputs/apk/debug/app-debug.apk}"
-if [[ ! -f "$APK" ]]; then
-  APK="$ROOT/android/app/build/outputs/apk/debug/app-debug.apk"
+# Prefer the release APK: it embeds the JS bundle. A debug APK only works when
+# a Metro server is reachable from the device (never true in CI).
+if [[ -z "${APK:-}" ]]; then
+  for candidate in \
+    "$ROOT/android/app/build/outputs/apk/release/app-release.apk" \
+    "$ROOT/android/app/build/outputs/apk/debug/app-debug.apk"; do
+    if [[ -f "$candidate" ]]; then
+      APK="$candidate"
+      break
+    fi
+  done
 fi
+APK="${APK:-$ROOT/android/app/build/outputs/apk/release/app-release.apk}"
 
 DEFAULT_CI_FLOWS="maestro/flows/01-onboarding-private-archive.yaml,maestro/flows/09-demo-onboarding-kay.yaml,maestro/flows/08-figma-kuriosity-smoke.yaml,maestro/flows/10-archive-lane-switch.yaml,maestro/flows/11-demo-clear-restart.yaml,maestro/flows/12-tree-load-more.yaml"
 export MAESTRO_CI_FLOWS="${MAESTRO_CI_FLOWS:-$DEFAULT_CI_FLOWS}"
