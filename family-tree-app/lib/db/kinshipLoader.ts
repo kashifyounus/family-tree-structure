@@ -72,8 +72,51 @@ export type KinshipDataset = {
   unionsAsChildFor: (personId: string) => ChildUnionContext[];
 };
 
+type DatasetCacheEntry = {
+  db: object;
+  changes: number;
+  dataset: KinshipDataset;
+};
+
+let datasetCache: DatasetCacheEntry | null = null;
+
+/** Cheap change signature: rows changed on this connection since it opened. */
+function readChangeCounter(db: ReturnType<typeof getDatabase>): number | null {
+  try {
+    const row = db.getFirstSync<{ c: number }>("SELECT total_changes() AS c");
+    return typeof row?.c === "number" ? row.c : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Drop the cached dataset (tests, archive restore, lane switch). */
+export function clearKinshipDatasetCache(): void {
+  datasetCache = null;
+}
+
+/**
+ * Whole family as plain objects for kinship + tree layout.
+ * Cached per database connection until any row changes, so a tree view with
+ * hundreds of cards reads SQLite once instead of once per card.
+ */
 export function loadKinshipDataset(): KinshipDataset {
   const db = getDatabase();
+  const changes = readChangeCounter(db);
+  if (
+    datasetCache &&
+    changes !== null &&
+    datasetCache.db === db &&
+    datasetCache.changes === changes
+  ) {
+    return datasetCache.dataset;
+  }
+  const dataset = readKinshipDataset(db);
+  datasetCache = changes === null ? null : { db, changes, dataset };
+  return dataset;
+}
+
+function readKinshipDataset(db: ReturnType<typeof getDatabase>): KinshipDataset {
   const personRows = db.getAllSync<PersonRow>("SELECT * FROM persons");
   const peopleById = new Map(
     personRows.map((r) => [r.id, rowToKinshipPerson(r)]),
@@ -91,13 +134,19 @@ export function loadKinshipDataset(): KinshipDataset {
     relationship_type: string;
   }>("SELECT union_id, child_id, relationship_type FROM children");
 
+  const childRowsByUnion = new Map<string, typeof childRows>();
+  for (const c of childRows) {
+    const list = childRowsByUnion.get(c.union_id);
+    if (list) list.push(c);
+    else childRowsByUnion.set(c.union_id, [c]);
+  }
+
   const allUnions: KinshipUnionRecord[] = unionRows
     .map((u) => {
       const p1 = peopleById.get(u.partner_1_id);
       const p2 = peopleById.get(u.partner_2_id);
       if (!p1 || !p2) return null;
-      const childships = childRows
-        .filter((c) => c.union_id === u.id)
+      const childships = (childRowsByUnion.get(u.id) ?? [])
         .map((c) => {
           const child = peopleById.get(c.child_id);
           if (!child) return null;
@@ -119,9 +168,17 @@ export function loadKinshipDataset(): KinshipDataset {
     })
     .filter((x): x is KinshipUnionRecord => x !== null);
 
+  const unionsByChild = new Map<string, KinshipUnionRecord[]>();
+  for (const u of allUnions) {
+    for (const c of u.childships) {
+      const list = unionsByChild.get(c.childId);
+      if (list) list.push(u);
+      else unionsByChild.set(c.childId, [u]);
+    }
+  }
+
   const unionsAsChildFor = (personId: string): ChildUnionContext[] =>
-    allUnions
-      .filter((u) => u.childships.some((c) => c.childId === personId))
+    (unionsByChild.get(personId) ?? [])
       .map((u) => {
         const childship = u.childships.find((c) => c.childId === personId);
         return {

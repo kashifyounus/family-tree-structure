@@ -18,6 +18,7 @@ import {
   type ArchiveLane,
 } from "@/lib/db/archiveLane";
 import { getDatabase } from "@/lib/db/database";
+import { clearKinshipDatasetCache } from "@/lib/db/kinshipLoader";
 import { migrateLegacyDatabaseIfNeeded } from "@/lib/db/legacyDatabaseMigration";
 import { countLocalMembers } from "@/lib/db/localRepository";
 import {
@@ -105,6 +106,7 @@ export function StorageProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const bumpDataRevision = useCallback(() => {
+    clearKinshipDatasetCache();
     setDataRevision((n) => n + 1);
     refreshLocalStats();
   }, [refreshLocalStats]);

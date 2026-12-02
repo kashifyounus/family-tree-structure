@@ -54,6 +54,44 @@ function newId(): string {
   return globalThis.crypto?.randomUUID?.() ?? `local-${Date.now()}-${Math.random()}`;
 }
 
+const NO_PARENTS = { fatherName: null, motherName: null } as const;
+
+/** Father/mother display names for every child, from its first parent union (same rule as getParentNamesForPerson). */
+function loadAllParentNames(): Map<
+  string,
+  { fatherName: string | null; motherName: string | null }
+> {
+  const db = getDatabase();
+  const rows = db.getAllSync<{
+    child_id: string;
+    union_id: string;
+    first_name: string;
+    last_name: string;
+    gender: string;
+  }>(
+    `SELECT c.child_id, c.union_id, p.first_name, p.last_name, p.gender
+     FROM children c
+     JOIN unions u ON u.id = c.union_id
+     JOIN persons p ON p.id = u.partner_1_id OR p.id = u.partner_2_id
+     ORDER BY c.rowid`,
+  );
+  const firstUnion = new Map<string, string>();
+  const out = new Map<string, { fatherName: string | null; motherName: string | null }>();
+  for (const r of rows) {
+    const chosen = firstUnion.get(r.child_id);
+    if (chosen && chosen !== r.union_id) continue;
+    if (!chosen) firstUnion.set(r.child_id, r.union_id);
+    const entry = out.get(r.child_id) ?? { fatherName: null, motherName: null };
+    const name = `${r.first_name} ${r.last_name}`.trim();
+    if (r.gender === "MALE" && !entry.fatherName) entry.fatherName = name;
+    else if (r.gender === "FEMALE" && !entry.motherName) entry.motherName = name;
+    else if (!entry.fatherName) entry.fatherName = name;
+    else if (!entry.motherName) entry.motherName = name;
+    out.set(r.child_id, entry);
+  }
+  return out;
+}
+
 export function listLocalMembers(query = ""): MemberRecord[] {
   const db = getDatabase();
   const trimmed = query.trim();
@@ -63,7 +101,7 @@ export function listLocalMembers(query = ""): MemberRecord[] {
           family_code LIKE ? OR first_name LIKE ? OR last_name LIKE ?
           OR urdu_first_name LIKE ? OR urdu_last_name LIKE ?
           OR biradari LIKE ?
-        ORDER BY updated_at DESC LIMIT 200`,
+        ORDER BY updated_at DESC`,
         [
           `%${trimmed}%`,
           `%${trimmed}%`,
@@ -74,11 +112,16 @@ export function listLocalMembers(query = ""): MemberRecord[] {
         ],
       )
     : db.getAllSync<PersonRow>(
-        "SELECT * FROM persons ORDER BY updated_at DESC LIMIT 200",
+        "SELECT * FROM persons ORDER BY updated_at DESC",
       );
+  /** Every member, no cap: parent names come from one query, not two per row. */
+  const parentNames =
+    rows.length > 20 ? loadAllParentNames() : null;
   return rows.map((row) => {
     const member = mapRow(row);
-    const parents = getParentNamesForPerson(row.id);
+    const parents =
+      parentNames?.get(row.id) ??
+      (parentNames ? NO_PARENTS : getParentNamesForPerson(row.id));
     return {
       ...member,
       fatherName: parents.fatherName,

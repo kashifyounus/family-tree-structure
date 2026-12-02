@@ -6,6 +6,7 @@ import {
 import { structuralKinshipLabelsForTree } from "../../../shared/genealogy/structuralKinshipRole";
 
 const roleCache = new Map<string, { en: string; ur: string }>();
+let roleCacheDataset: object | null = null;
 
 function cacheKey(focalId: string, personId: string): string {
   return `${focalId}:${personId}`;
@@ -21,13 +22,25 @@ export function roleLabelsFromFocal(
   if (focalId === personId) {
     return { en: "You", ur: "آپ" };
   }
+  let dataset: ReturnType<typeof loadKinshipDataset> | null = null;
+  try {
+    dataset = loadKinshipDataset();
+  } catch {
+    dataset = null;
+  }
+  /** Labels depend on the family data: drop them when the dataset changes. */
+  if (dataset && dataset !== roleCacheDataset) {
+    roleCache.clear();
+    roleCacheDataset = dataset;
+  }
   const key = cacheKey(focalId, personId);
   const hit = roleCache.get(key);
   if (hit) return hit;
 
   let labels: FocalRoleLabels = { en: "Relative", ur: "رشتہ دار" };
   try {
-    const { peopleById, allUnions } = loadKinshipDataset();
+    if (!dataset) throw new Error("kinship dataset unavailable");
+    const { peopleById, allUnions } = dataset;
     const structural = structuralKinshipLabelsForTree(
       focalId,
       personId,
