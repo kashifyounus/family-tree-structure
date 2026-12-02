@@ -34,10 +34,22 @@ tags:
     direction: DOWN
 - tapOn:
     id: account-archive-lane-live
+# The live lane has no profile yet, so NavigationGate sends the app to
+# onboarding. The Kay showcase switches back to the demo lane.
+- extendedWaitUntil:
+    visible:
+      id: onboarding-screen
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: onboarding-kay-showcase
+    direction: DOWN
 - tapOn:
-    id: account-archive-lane-demo
-- tapOn:
-    text: "Home"
+    id: onboarding-kay-showcase
+- extendedWaitUntil:
+    visible:
+      id: home-screen
+    timeout: 120000
 - extendedWaitUntil:
     visible:
       id: home-demo-banner
