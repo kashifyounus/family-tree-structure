@@ -31,6 +31,9 @@ tags:
     timeout: 30000
 - assertVisible:
     id: tree-demo-banner
+# Parents / siblings / children buttons sit behind the "Fine-tune expansion" toggle.
+- tapOn:
+    id: tree-fine-tune-toggle
 - tapOn:
     id: tree-load-siblings
 - extendedWaitUntil:

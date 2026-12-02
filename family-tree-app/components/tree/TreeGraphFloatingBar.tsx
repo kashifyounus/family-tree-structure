@@ -104,7 +104,12 @@ export function TreeGraphFloatingBar({
           </View>
         ) : null}
         {onOpenFineTune ? (
-          <Button size="sm" variant="ghost" onPress={onOpenFineTune}>
+          <Button
+            testID="tree-fine-tune-toggle"
+            size="sm"
+            variant="ghost"
+            onPress={onOpenFineTune}
+          >
             <ButtonText>
               {fineTuneOpen ? copy.tree.hideFineTune : copy.tree.showFineTune}
             </ButtonText>
