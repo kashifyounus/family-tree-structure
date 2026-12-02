@@ -35,12 +35,27 @@ tags:
 - tapOn:
     id: onboarding-password
 - inputText: "family123"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: onboarding-first-name
+    direction: DOWN
 - tapOn:
     id: onboarding-first-name
 - inputText: "Ahmad"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: onboarding-last-name
+    direction: DOWN
 - tapOn:
     id: onboarding-last-name
 - inputText: "Khan"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: onboarding-create-profile
+    direction: DOWN
 - tapOn:
     id: onboarding-create-profile
 - extendedWaitUntil:
