@@ -165,6 +165,7 @@ function drawMarriageBands(){
 function drawSegments(){
   ctx.lineCap = 'round';
   for(const s of segments){
+    if(!segmentVisible(s)) continue;
     ctx.strokeStyle = s.color || theme.connector;
     ctx.lineWidth = s.strokeWidth || 4;
     if(s.dashed) ctx.setLineDash([10, 6]);
@@ -191,6 +192,18 @@ function wrapName(line, maxW){
   let t = line;
   while(t.length>1 && ctx.measureText(t+'…').width > maxW) t = t.slice(0,-1);
   return t+'…';
+}
+
+/* Below this zoom names are too small to read: draw plain cards (much faster for big trees). */
+const SIMPLE_CARD_SCALE = 0.35;
+function drawSimpleCard(n){
+  ctx.globalAlpha = n.isGhost ? 0.5 : 1;
+  ctx.fillStyle = n.isFocal ? (theme.focalFill || '#E8F5EE') : (theme.surface || '#FFFDF8');
+  ctx.fillRect(n.x, n.y, n.w, n.h);
+  ctx.fillStyle = n.bandColor || genderAccent(n.gender, n.maternalWing);
+  ctx.fillRect(n.x, n.y, n.w, 8);
+  if(n.isFocal){ ctx.strokeStyle = theme.primary || '#1B4332'; ctx.lineWidth = 6; ctx.strokeRect(n.x, n.y, n.w, n.h); }
+  ctx.globalAlpha = 1;
 }
 
 function drawCard(n){
@@ -317,6 +330,36 @@ function drawCard(n){
   ctx.restore();
 }
 
+/* World-space rectangle on screen (plus a margin), so off-screen cards and lines are skipped. */
+let visMinX = -Infinity, visMinY = -Infinity, visMaxX = Infinity, visMaxY = Infinity;
+function updateVisibleWorld(){
+  const m = 160;
+  visMinX = (-ox) / scale - m; visMinY = (-oy) / scale - m;
+  visMaxX = (viewW - ox) / scale + m; visMaxY = (viewH - oy) / scale + m;
+}
+function nodeVisible(n){
+  return n.x + n.w >= visMinX && n.x <= visMaxX && n.y + n.h >= visMinY && n.y <= visMaxY;
+}
+function segmentVisible(s){
+  return Math.max(s.x1,s.x2) >= visMinX && Math.min(s.x1,s.x2) <= visMaxX &&
+    Math.max(s.y1,s.y2) >= visMinY && Math.min(s.y1,s.y2) <= visMaxY;
+}
+
+/* Pinch / wheel zoom limits. The lower limit lets the whole tree fit on screen. */
+const MAX_ZOOM = 2.2;
+let minZoom = 0.28;
+function updateMinZoom(){
+  if(!nodes.length){ minZoom = 0.28; return; }
+  let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+  for(const n of nodes){
+    minX=Math.min(minX,n.x); minY=Math.min(minY,n.y);
+    maxX=Math.max(maxX,n.x+n.w); maxY=Math.max(maxY,n.y+n.h);
+  }
+  const fitAll = Math.min(viewW/(maxX-minX+64), viewH/(maxY-minY+64));
+  minZoom = Math.max(0.03, Math.min(0.28, fitAll * 0.9));
+}
+function clampZoom(z){ return Math.min(MAX_ZOOM, Math.max(minZoom, z)); }
+
 function draw(){
   ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.clearRect(0,0,viewW,viewH);
@@ -325,9 +368,13 @@ function draw(){
   ctx.save();
   ctx.translate(ox,oy);
   ctx.scale(scale,scale);
+  updateVisibleWorld();
   drawSegments();
-  drawMarriageBands();
-  for(const n of nodes) drawCard(n);
+  if(scale >= SIMPLE_CARD_SCALE) drawMarriageBands();
+  for(const n of nodes){
+    if(!nodeVisible(n)) continue;
+    if(scale < SIMPLE_CARD_SCALE) drawSimpleCard(n); else drawCard(n);
+  }
   ctx.restore();
 }
 
@@ -375,6 +422,7 @@ function onGraph(g){
   const hintEl = document.querySelector('.hint');
   if(hintEl) hintEl.style.bottom = (10 + bottomChromeInset) + 'px';
   resize();
+  updateMinZoom();
   fitView();
   draw();
 }
@@ -425,7 +473,7 @@ canvas.addEventListener('wheel', e=>{
   const f = e.deltaY>0?0.92:1.08;
   const mx = e.clientX, my = e.clientY;
   const wx = (mx - ox) / scale, wy = (my - oy) / scale;
-  scale = Math.min(2.2, Math.max(0.28, scale*f));
+  scale = clampZoom(scale*f);
   ox = mx - wx * scale;
   oy = my - wy * scale;
   draw();
@@ -450,7 +498,7 @@ canvas.addEventListener('touchmove', e=>{
     const mx=(e.touches[0].clientX+e.touches[1].clientX)/2;
     const my=(e.touches[0].clientY+e.touches[1].clientY)/2;
     const wx=(mx-ox)/scale, wy=(my-oy)/scale;
-    scale=Math.min(2.2,Math.max(0.28,scale*f));
+    scale=clampZoom(scale*f);
     ox=mx-wx*scale; oy=my-wy*scale;
     draw();
   }
@@ -458,7 +506,7 @@ canvas.addEventListener('touchmove', e=>{
 
 document.addEventListener('message', e=>{ try{ onGraph(JSON.parse(e.data)); }catch(_){}});
 window.addEventListener('message', e=>{ try{ onGraph(JSON.parse(e.data)); }catch(_){}});
-window.addEventListener('resize', resize);
+window.addEventListener('resize', ()=>{ resize(); updateMinZoom(); });
 resize();
 </script></body></html>`;
 

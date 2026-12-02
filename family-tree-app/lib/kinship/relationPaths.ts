@@ -163,6 +163,20 @@ function edgeKey(step: KinshipStep): string {
   return `${step.fromId}|${step.relation}|${step.toId}`;
 }
 
+/** One adjacency graph per loaded dataset (the loader caches the dataset until data changes). */
+const adjacencyCache = new WeakMap<object, ReturnType<typeof buildKinshipAdjacency>>();
+
+function adjacencyForDataset(
+  peopleById: Map<string, KinshipPerson>,
+  allUnions: KinshipUnionRecord[],
+): ReturnType<typeof buildKinshipAdjacency> {
+  const hit = adjacencyCache.get(allUnions);
+  if (hit) return hit;
+  const adj = buildKinshipAdjacency([...peopleById.values()], allUnions);
+  adjacencyCache.set(allUnions, adj);
+  return adj;
+}
+
 export function computeRelationFinderResult(
   fromPersonId: string,
   toPersonId: string,
@@ -194,8 +208,7 @@ export function computeRelationFinderResult(
     };
   }
 
-  const people = [...peopleById.values()];
-  const adj = buildKinshipAdjacency(people, allUnions);
+  const adj = adjacencyForDataset(peopleById, allUnions);
   const { paths, truncated } = enumeratePathsOnGraph(adj, from.id, to.id, options);
 
   if (paths.length === 0) {

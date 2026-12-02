@@ -311,7 +311,8 @@ export function LocalFamilyTree({
     <View style={[styles.root, immersive && { backgroundColor: theme.colors.background }]}>
       {view === "graph" && graph ? (
         <GraphWebView
-          key={`${dataRevision}-${graph.focalPersonId}-${graph.nodes.length}-${expansion.generationsUp}-${expansion.generationsDown}-${expansion.siblingSteps}-${expansion.cousinDegree}`}
+          /* Expand / load-more sends new data into the same WebView instead of reloading it. */
+          key={`${dataRevision}-${graph.focalPersonId}`}
           graph={graph}
           testID="local-tree-graph-webview"
           edgeToEdge={immersive}

@@ -644,7 +644,7 @@ export function layoutMarriageCentricGraph(
     );
   }
 
-  deoverlapPedigreeRowPositions(positions, included, originY);
+  deoverlapPedigreeRowPositions(positions, included, originY, unions);
 
   return {
     positions,
