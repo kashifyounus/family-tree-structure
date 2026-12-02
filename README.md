@@ -31,21 +31,22 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000) and use sample code **FAM-10004** (Hassan Khan). Reports: `/tree/FAM-10004/reports`.
 
-### Demo sign-in (cookie session)
+### Sign-in accounts
 
-| Email | Password | Role |
-|-------|----------|------|
-| `kashifyounus@mughals.local` | `mughal` | Owner / admin |
-| `contributor@mughals.local` | `contributor` | Add/edit spouses, children, profiles |
-| `viewer@mughals.local` | `viewer` | Read-only (living members masked) |
+Accounts and passwords are **not** in the code. Copy `.env.example` to `.env.local` and set:
 
-Legacy `@kinship.local` demo accounts remain enabled for older bookmarks.
+- `AUTH_SECRET`: 32+ random characters used to sign session cookies and mobile bearer tokens. Changing it signs everyone out.
+- `AUTH_USERS`: a JSON array of `{ email, password, role, userId, displayName }`. Roles are `VIEWER`, `CONTRIBUTOR`, `ADMIN`. Use `node scripts/hash-password.mjs '<password>'` to store a hash instead of plain text.
+
+Sessions are HMAC-signed and expire after 7 days. The role is re-read from `AUTH_USERS` on every request, so removing or demoting someone takes effect immediately.
 
 ## Environment
 
 | Variable       | Description                          |
 |----------------|--------------------------------------|
 | `DATABASE_URL` | PostgreSQL connection string         |
+| `AUTH_SECRET`  | Session signing secret (required for sign-in) |
+| `AUTH_USERS`   | JSON list of accounts allowed to sign in |
 
 ## Project layout
 

@@ -1,30 +1,25 @@
+import { GUEST_CONTEXT, type AuthContext } from "@/lib/auth";
 import {
-  parseAuthCookie,
-  serializeAuthSession,
-  verifyDemoCredentials,
-  type AuthContext,
-} from "@/lib/auth";
+  createSessionToken,
+  verifyCredentials,
+  verifySessionToken,
+} from "@/lib/session";
 
 export function authFromAuthorizationHeader(
   header: string | null,
 ): AuthContext | null {
   if (!header?.startsWith("Bearer ")) return null;
   const token = header.slice("Bearer ".length).trim();
-  if (!token) return null;
-  try {
-    const decoded = Buffer.from(token, "base64url").toString("utf8");
-    return parseAuthCookie(decoded);
-  } catch {
-    return parseAuthCookie(token);
-  }
+  return verifySessionToken(token);
 }
 
-export function loginMobile(email: string, password: string): string | null {
-  const session = verifyDemoCredentials(email, password);
+export function loginMobile(
+  email: string,
+  password: string,
+): { token: string; session: AuthContext } | null {
+  const session = verifyCredentials(email, password);
   if (!session) return null;
-  return Buffer.from(serializeAuthSession(session), "utf8").toString(
-    "base64url",
-  );
+  return { token: createSessionToken(session), session };
 }
 
 export function requireMobileAuth(header: string | null): AuthContext {
@@ -36,12 +31,5 @@ export function requireMobileAuth(header: string | null): AuthContext {
 }
 
 export function optionalMobileAuth(header: string | null): AuthContext {
-  return (
-    authFromAuthorizationHeader(header) ?? {
-      isAuthenticated: false,
-      role: "GUEST",
-      userId: null,
-      displayName: null,
-    }
-  );
+  return authFromAuthorizationHeader(header) ?? { ...GUEST_CONTEXT };
 }
