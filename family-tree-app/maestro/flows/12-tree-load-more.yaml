@@ -22,8 +22,9 @@ tags:
     visible:
       id: home-screen
     timeout: 120000
+# home-tree is a hidden test hook (opacity 0) that Android hides from Maestro; use the tab.
 - tapOn:
-    id: home-tree
+    text: "Tree"
 - extendedWaitUntil:
     visible:
       id: local-tree-graph-webview
