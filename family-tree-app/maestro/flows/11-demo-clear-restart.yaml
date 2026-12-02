@@ -28,6 +28,10 @@ tags:
     visible:
       id: account-screen
     timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: account-clear-demo-restart
+    direction: DOWN
 - tapOn:
     id: account-clear-demo-restart
 - extendedWaitUntil:
