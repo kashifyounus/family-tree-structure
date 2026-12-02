@@ -6,7 +6,7 @@ import { useState, useTransition } from "react";
 import { signIn } from "@/actions/auth";
 import { inputClassName } from "@/components/modals/formStyles";
 import { APP_NAME, APP_OWNER, APP_OWNER_EMAIL } from "@/lib/appMeta";
-import { DEMO_AUTH_HINT } from "@/lib/auth";
+import { AUTH_HINT } from "@/lib/auth";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -83,7 +83,7 @@ export default function LoginPage() {
           {error && <p className="text-sm text-red-600">{error}</p>}
         </form>
         <p className="mt-6 text-[11px] leading-relaxed text-zinc-500">
-          {DEMO_AUTH_HINT}
+          {AUTH_HINT}
         </p>
       </div>
     </main>

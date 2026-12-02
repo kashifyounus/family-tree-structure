@@ -14,6 +14,18 @@ function resolveDatabaseUrl(): string {
   }
 }
 
+// Test-only auth config. Real deployments set these in the server environment.
+process.env.AUTH_SECRET ??= "e2e-only-secret-do-not-use-in-production-0000";
+process.env.AUTH_USERS ??= JSON.stringify([
+  {
+    email: "contributor@e2e.local",
+    password: "e2e-contributor",
+    role: "CONTRIBUTOR",
+    userId: "user-contributor",
+    displayName: "Family Contributor",
+  },
+]);
+
 const outputRoot = process.env.CI ? "playwright-output" : "/opt/cursor/artifacts/e2e";
 
 export default defineConfig({

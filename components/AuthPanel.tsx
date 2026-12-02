@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { signIn, signOut } from "@/actions/auth";
 import { APP_OWNER_EMAIL } from "@/lib/appMeta";
-import { DEMO_AUTH_HINT, type AuthContext } from "@/lib/auth";
+import { AUTH_HINT, type AuthContext } from "@/lib/auth";
 import { inputClassName } from "@/components/modals/formStyles";
 
 type AuthPanelProps = {
@@ -89,7 +89,7 @@ export function AuthPanel({ session, onSessionChange }: AuthPanelProps) {
       </button>
       {error && <p className="w-full text-xs text-red-600">{error}</p>}
       <p className="w-full text-[10px] leading-relaxed text-zinc-500">
-        {DEMO_AUTH_HINT}
+        {AUTH_HINT}
       </p>
     </form>
   );
